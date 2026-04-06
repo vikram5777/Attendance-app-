@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Attendance Pro</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#00d4ff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Attendance">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+  :root{--bg:#0a0f1e;--surface:#111827;--surface2:#1a2236;--surface3:#243050;--accent:#00d4ff;--accent2:#7c3aed;--success:#10b981;--danger:#ef4444;--warning:#f59e0b;--text:#e2e8f0;--muted:#64748b;--border:rgba(0,212,255,0.15);}
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:'Noto Sans Devanagari',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+  body::before{content:'';position:fixed;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(ellipse at 20% 20%,rgba(124,58,237,0.08) 0%,transparent 50%),radial-gradient(ellipse at 80% 80%,rgba(0,212,255,0.06) 0%,transparent 50%);pointer-events:none;z-index:0;}
+  .header{background:linear-gradient(135deg,#0d1b3e,#1a1040);border-bottom:1px solid var(--border);padding:0 16px;display:flex;align-items:center;justify-content:space-between;height:60px;position:sticky;top:0;z-index:100;box-shadow:0 4px 24px rgba(0,0,0,0.4);}
+  .logo{font-family:'Rajdhani',sans-serif;font-size:20px;font-weight:700;color:var(--accent);letter-spacing:2px;display:flex;align-items:center;gap:8px;}
+  .logo-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:pulse 2s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.5;transform:scale(1.4)}}
+  .nav-tabs{display:flex;gap:3px;background:rgba(255,255,255,0.05);padding:3px;border-radius:10px;}
+  .nav-tab{padding:7px 14px;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;border:none;background:transparent;color:var(--muted);transition:all 0.2s;font-family:'Noto Sans Devanagari',sans-serif;}
+  .nav-tab.active{background:var(--accent2);color:white;box-shadow:0 0 16px rgba(124,58,237,0.5);}
+  .view{display:none;padding:16px;max-width:1100px;margin:0 auto;position:relative;z-index:1;}
+  .view.active{display:block;}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px;position:relative;overflow:hidden;margin-bottom:16px;}
+  .card::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:0.5;}
+  .card-title{font-family:'Rajdhani',sans-serif;font-size:17px;font-weight:700;color:var(--accent);letter-spacing:1px;margin-bottom:16px;display:flex;align-items:center;gap:8px;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;}
+  @media(max-width:500px){.grid2{grid-template-columns:1fr;}}
+  .stat-card{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:16px;text-align:center;}
+  .stat-val{font-family:'Rajdhani',sans-serif;font-size:32px;font-weight:700;}
+  .stat-lbl{font-size:11px;color:var(--muted);margin-top:4px;}
+  .checkin-area{text-align:center;padding:20px 0;}
+  .checkin-btn{width:150px;height:150px;border-radius:50%;border:3px solid var(--success);background:radial-gradient(circle,rgba(16,185,129,0.15),transparent);color:var(--success);font-family:'Rajdhani',sans-serif;font-size:18px;font-weight:700;cursor:pointer;transition:all 0.3s;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;margin:0 auto 16px;box-shadow:0 0 30px rgba(16,185,129,0.2);}
+  .checkin-btn.out{border-color:var(--danger);background:radial-gradient(circle,rgba(239,68,68,0.15),transparent);color:var(--danger);box-shadow:0 0 30px rgba(239,68,68,0.2);}
+  .loc-info{font-size:12px;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:8px;}
+  .loc-dot{width:7px;height:7px;border-radius:50%;background:var(--success);animation:pulse 1.5s infinite;}
+  table{width:100%;border-collapse:collapse;font-size:12px;}
+  th{background:var(--surface2);padding:10px 12px;text-align:left;font-family:'Rajdhani',sans-serif;font-size:12px;letter-spacing:1px;color:var(--accent);border-bottom:1px solid var(--border);}
+  td{padding:10px 12px;border-bottom:1px solid rgba(255,255,255,0.04);}
+  tr:hover td{background:rgba(255,255,255,0.02);}
+  .table-wrap{overflow-x:auto;}
+  .badge{padding:2px 8px;border-radius:20px;font-size:10px;font-weight:600;}
+  .badge.p{background:rgba(16,185,129,0.15);color:var(--success);border:1px solid rgba(16,185,129,0.3);}
+  .badge.a{background:rgba(239,68,68,0.15);color:var(--danger);border:1px solid rgba(239,68,68,0.3);}
+  .inp{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:9px 12px;border-radius:10px;font-size:13px;font-family:'Noto Sans Devanagari',sans-serif;outline:none;transition:border 0.2s;width:100%;}
+  .inp:focus{border-color:var(--accent);}
+  select.inp option{background:#1a2236;}
+  .btn{padding:9px 18px;border-radius:10px;font-weight:600;font-size:13px;cursor:pointer;border:none;transition:all 0.2s;font-family:'Noto Sans Devanagari',sans-serif;}
+  .btn-primary{background:var(--accent2);color:white;}
+  .btn-success{background:var(--success);color:white;}
+  .btn-danger{background:var(--danger);color:white;}
+  .btn-pdf{background:linear-gradient(135deg,#dc2626,#991b1b);color:white;display:inline-flex;align-items:center;gap:5px;}
+  .btn-pdf:hover{box-shadow:0 0 20px rgba(220,38,38,0.5);}
+  .btn-sm{padding:4px 10px;font-size:11px;}
+  .filter-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;}
+  .filter-row .inp{flex:1;min-width:140px;}
+  .admin-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px;}
+  .astat{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px;display:flex;align-items:center;gap:12px;}
+  .astat-icon{font-size:24px;width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;}
+  .astat-icon.blue{background:rgba(0,212,255,0.1);}.astat-icon.green{background:rgba(16,185,129,0.1);}.astat-icon.red{background:rgba(239,68,68,0.1);}.astat-icon.purple{background:rgba(124,58,237,0.1);}
+  .astat-num{font-family:'Rajdhani',sans-serif;font-size:26px;font-weight:700;}
+  .astat-lbl{font-size:11px;color:var(--muted);}
+  .progress-bar{height:5px;background:var(--surface3);border-radius:3px;overflow:hidden;margin-top:5px;}
+  .progress-fill{height:100%;border-radius:3px;transition:width 0.5s;}
+  .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:1000;align-items:center;justify-content:center;backdrop-filter:blur(4px);}
+  .modal-overlay.open{display:flex;}
+  .modal{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:24px;width:92%;max-width:400px;position:relative;}
+  .modal-title{font-family:'Rajdhani',sans-serif;font-size:18px;font-weight:700;color:var(--accent);margin-bottom:16px;}
+  .form-group{margin-bottom:14px;}
+  .form-label{font-size:11px;color:var(--muted);margin-bottom:5px;display:block;}
+  .close-btn{position:absolute;top:14px;right:14px;background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;}
+  .timeline-item{display:flex;align-items:center;gap:12px;padding:10px;background:var(--surface2);border-radius:10px;margin-bottom:8px;border-left:3px solid var(--accent2);}
+  .tl-time{font-family:'Rajdhani',sans-serif;font-size:16px;font-weight:700;min-width:52px;}
+  .month-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:8px;}
+  .day-cell{aspect-ratio:1;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;}
+  .day-cell.present{background:rgba(16,185,129,0.25);color:var(--success);border:1px solid rgba(16,185,129,0.4);}
+  .day-cell.absent{background:rgba(239,68,68,0.15);color:var(--danger);border:1px solid rgba(239,68,68,0.2);}
+  .day-cell.future{background:var(--surface2);color:var(--muted);opacity:0.4;}
+  .day-cell.today{border:2px solid var(--accent)!important;}
+  .day-cell.sunday{background:var(--surface3);color:var(--muted);opacity:0.4;}
+  .toast{position:fixed;bottom:20px;right:16px;z-index:9999;background:var(--surface);border:1px solid var(--border);padding:12px 18px;border-radius:12px;box-shadow:0 8px 32px rgba(0,0,0,0.5);transform:translateY(100px);opacity:0;transition:all 0.3s;font-size:13px;}
+  .toast.show{transform:translateY(0);opacity:1;}
+  .loading{text-align:center;padding:30px;color:var(--muted);font-size:13px;}
+  .chip{padding:3px 10px;background:rgba(0,212,255,0.1);border:1px solid var(--border);border-radius:20px;font-size:11px;color:var(--accent);}
+  .flex-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;}
+  .login-screen{position:fixed;inset:0;background:var(--bg);z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;}
+  .login-box{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:32px;width:100%;max-width:380px;text-align:center;}
+  .login-logo{font-family:'Rajdhani',sans-serif;font-size:26px;font-weight:700;color:var(--accent);letter-spacing:3px;margin-bottom:6px;}
+  .login-sub{font-size:12px;color:var(--muted);margin-bottom:24px;}
+  .login-tabs{display:flex;gap:4px;background:var(--surface2);padding:4px;border-radius:10px;margin-bottom:20px;}
+  .login-tab{flex:1;padding:9px;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;border:none;background:transparent;color:var(--muted);transition:all 0.2s;font-family:'Noto Sans Devanagari',sans-serif;}
+  .login-tab.active{background:var(--accent2);color:white;}
+</style>
+</head>
+<body>
+
+<div class="login-screen" id="loginScreen">
+  <div class="login-box">
+    <div class="login-logo">🏢 ATTENDANCE PRO</div>
+    <div class="login-sub">GPS Based Attendance System</div>
+    <div class="login-tabs">
+      <button class="login-tab active" onclick="setLoginMode('employee',this)">👤 Employee</button>
+      <button class="login-tab" onclick="setLoginMode('admin',this)">🛡️ Admin</button>
+    </div>
+    <div id="loginForm">
+      <div class="form-group" style="text-align:left">
+        <label class="form-label">Employee ID</label>
+        <input class="inp" id="loginId" placeholder="जैसे: EMP001" style="margin-bottom:12px">
+        <label class="form-label">नाम</label>
+        <input class="inp" id="loginName" placeholder="अपना नाम लिखें">
+      </div>
+      <button class="btn btn-success" style="width:100%;margin-top:16px" onclick="loginEmployee()">✅ Login करें</button>
+    </div>
+    <div id="adminForm" style="display:none">
+      <div class="form-group" style="text-align:left">
+        <label class="form-label">Admin Password</label>
+        <input class="inp" id="adminPass" type="password" placeholder="Password डालें">
+      </div>
+      <button class="btn btn-primary" style="width:100%;margin-top:16px" onclick="loginAdmin()">🛡️ Admin Login</button>
+      <div style="font-size:11px;color:var(--muted);margin-top:10px">Default: admin123</div>
+    </div>
+  </div>
+</div>
+
+<div class="header">
+  <div class="logo"><div class="logo-dot"></div>ATTENDANCE</div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" id="tabEmp" onclick="switchView('employee')">👤 Employee</button>
+    <button class="nav-tab" id="tabAdmin" style="display:none" onclick="switchView('admin')">🛡️ Admin</button>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;">
+    <div style="font-size:11px;color:var(--muted)" id="headerName">-</div>
+    <button class="btn btn-sm btn-danger" onclick="logout()">Logout</button>
+  </div>
+</div>
+
+<!-- EMPLOYEE VIEW -->
+<div class="view active" id="view-employee">
+  <div class="grid2">
+    <div class="stat-card"><div class="stat-val" id="empPresent" style="color:var(--success)">-</div><div class="stat-lbl">Present Days</div><div class="progress-bar"><div class="progress-fill" id="presentBar" style="background:var(--success);width:0%"></div></div></div>
+    <div class="stat-card"><div class="stat-val" id="empAbsent" style="color:var(--danger)">-</div><div class="stat-lbl">Absent Days</div></div>
+    <div class="stat-card"><div class="stat-val" id="empPct" style="color:var(--accent)">-%</div><div class="stat-lbl">Attendance %</div></div>
+    <div class="stat-card"><div class="stat-val" id="empHours" style="color:var(--warning)">-h</div><div class="stat-lbl">Total Hours</div></div>
+  </div>
+
+  <div style="display:flex;justify-content:flex-end;margin-bottom:12px;">
+    <button class="btn btn-pdf" onclick="downloadMyPDF()">📄 My PDF Report Download</button>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📍 GPS Attendance</div>
+    <div class="checkin-area">
+      <div class="loc-info"><div class="loc-dot"></div><span id="locText">Location detect हो रही है...</span></div>
+      <div style="font-size:11px;color:var(--muted);margin-bottom:16px" id="coordText"></div>
+      <button class="checkin-btn" id="checkinBtn" onclick="toggleCheckin()">
+        <span id="checkinIcon" style="font-size:32px">✅</span>
+        <span id="checkinLabel">CHECK IN</span>
+        <span id="checkinTime" style="font-size:11px"></span>
+      </button>
+      <div id="liveSession" style="display:none;font-size:13px;color:var(--muted)">⏱️ <span id="liveDur" style="color:var(--accent);font-family:'Rajdhani',sans-serif;font-size:15px"></span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">🕐 आज की Timeline</div>
+    <div id="todayTL"><div class="loading">Check in करें</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📅 Monthly Calendar</div>
+    <div class="flex-row"><span class="chip">🟢 Present</span><span class="chip" style="color:var(--danger);background:rgba(239,68,68,0.1)">🔴 Absent</span></div>
+    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:6px;text-align:center;">
+      <div style="font-size:9px;color:var(--muted)">रवि</div><div style="font-size:9px;color:var(--muted)">सोम</div><div style="font-size:9px;color:var(--muted)">मंगल</div><div style="font-size:9px;color:var(--muted)">बुध</div><div style="font-size:9px;color:var(--muted)">गुरु</div><div style="font-size:9px;color:var(--muted)">शुक्र</div><div style="font-size:9px;color:var(--muted)">शनि</div>
+    </div>
+    <div class="month-grid" id="calGrid"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📋 Attendance History</div>
+    <div class="table-wrap">
+      <table><thead><tr><th>Date</th><th>Status</th><th>In</th><th>Out</th><th>Duration</th><th>Location</th></tr></thead>
+      <tbody id="empTable"><tr><td colspan="6" class="loading">Loading...</td></tr></tbody></table>
+    </div>
+  </div>
+</div>
+
+<!-- ADMIN VIEW -->
+<div class="view" id="view-admin">
+  <div class="admin-stats">
+    <div class="astat"><div class="astat-icon blue">👥</div><div><div class="astat-num" id="a-total">0</div><div class="astat-lbl">Total Employees</div></div></div>
+    <div class="astat"><div class="astat-icon green">✅</div><div><div class="astat-num" id="a-present">0</div><div class="astat-lbl">आज Present</div></div></div>
+    <div class="astat"><div class="astat-icon red">❌</div><div><div class="astat-num" id="a-absent">0</div><div class="astat-lbl">आज Absent</div></div></div>
+    <div class="astat"><div class="astat-icon purple">📊</div><div><div class="astat-num" id="a-avg">0%</div><div class="astat-lbl">Avg Attendance</div></div></div>
+  </div>
+
+  <div class="card">
+    <div class="filter-row">
+      <input class="inp" type="text" placeholder="नाम/ID से खोजें..." id="searchInp" oninput="renderAdminTable()" style="flex:1">
+      <select class="inp" id="deptFilter" onchange="renderAdminTable()" style="flex:1">
+        <option value="">All Depts</option><option>IT</option><option>HR</option><option>Sales</option><option>Finance</option><option>Operations</option>
+      </select>
+      <button class="btn btn-primary" onclick="openAddModal()">+ Add Employee</button>
+    </div>
+    <div class="table-wrap">
+      <table><thead><tr><th>Employee</th><th>Dept</th><th>आज</th><th>In</th><th>Out</th><th>Duration</th><th>Present</th><th>Absent</th><th>%</th><th>Action</th></tr></thead>
+      <tbody id="adminTable"><tr><td colspan="10" class="loading">Loading...</td></tr></tbody></table>
+    </div>
+  </div>
+
+  <div class="card" id="detailCard" style="display:none">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px">
+      <div class="card-title" style="margin-bottom:0">👤 <span id="detailName"></span></div>
+      <button class="btn btn-pdf" onclick="downloadDetailPDF()">📄 PDF Download करें</button>
+    </div>
+    <div class="grid2">
+      <div class="grid2">
+        <div class="stat-card"><div class="stat-val" id="d-p" style="color:var(--success)">0</div><div class="stat-lbl">Present</div></div>
+        <div class="stat-card"><div class="stat-val" id="d-a" style="color:var(--danger)">0</div><div class="stat-lbl">Absent</div></div>
+        <div class="stat-card"><div class="stat-val" id="d-pct" style="color:var(--accent)">0%</div><div class="stat-lbl">Attendance</div></div>
+        <div class="stat-card"><div class="stat-val" id="d-h" style="color:var(--warning)">0h</div><div class="stat-lbl">Hours</div></div>
+      </div>
+      <div style="max-height:260px;overflow-y:auto" id="detailLog"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="addModal">
+  <div class="modal">
+    <button class="close-btn" onclick="closeModal()">✕</button>
+    <div class="modal-title">➕ New Employee</div>
+    <div class="form-group"><label class="form-label">नाम *</label><input class="inp" id="newName" placeholder="Employee का नाम"></div>
+    <div class="form-group"><label class="form-label">Employee ID *</label><input class="inp" id="newEmpId" placeholder="EMP001"></div>
+    <div class="form-group"><label class="form-label">Department</label><select class="inp" id="newDept"><option>IT</option><option>HR</option><option>Sales</option><option>Finance</option><option>Operations</option></select></div>
+    <div class="form-group"><label class="form-label">Phone</label><input class="inp" id="newPhone" placeholder="Phone number"></div>
+    <button class="btn btn-success" style="width:100%;margin-top:8px" onclick="addEmployee()">✅ Add करें</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, doc, setDoc, getDoc, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDJo3QdVbWB3IndsyvS-GZJ0el7kCKBrac",
+  authDomain: "attendance-app-1cfcd.firebaseapp.com",
+  projectId: "attendance-app-1cfcd",
+  storageBucket: "attendance-app-1cfcd.firebasestorage.app",
+  messagingSenderId: "871804601386",
+  appId: "1:871804601386:web:e0b7b8d42525b86e1e7b2c"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+const today = new Date();
+// India timezone fix (IST = UTC+5:30)
+const IST_OFFSET = 5.5 * 60 * 60000;
+const todayIST = new Date(today.getTime() + IST_OFFSET);
+const todayStr = todayIST.toISOString().split('T')[0];
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+let currentUser = null, isAdmin = false, isCheckedIn = false;
+let sessionStart = null, durationTimer = null, currentLocation = null;
+let allEmployees = [], allAttendance = {}, currentDetailEmpId = null;
+
+// LOGIN
+window.setLoginMode = (mode, el) => {
+  document.querySelectorAll('.login-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('loginForm').style.display = mode==='employee'?'block':'none';
+  document.getElementById('adminForm').style.display = mode==='admin'?'block':'none';
+};
+
+window.loginEmployee = async () => {
+  const id = document.getElementById('loginId').value.trim().toUpperCase();
+  const name = document.getElementById('loginName').value.trim();
+  if (!id||!name){showToast('⚠️ ID aur naam likhein!');return;}
+  try{
+    const empRef = doc(db,'employees',id);
+    const empSnap = await getDoc(empRef);
+    if(!empSnap.exists()) await setDoc(empRef,{id,name,dept:'General',phone:'',createdAt:new Date().toISOString()});
+    currentUser={id,name:empSnap.exists()?empSnap.data().name:name,dept:empSnap.exists()?empSnap.data().dept:'General',createdAt:empSnap.exists()?empSnap.data().createdAt:new Date().toISOString()};
+    document.getElementById('loginScreen').style.display='none';
+    document.getElementById('headerName').textContent=currentUser.name;
+    document.getElementById('tabAdmin').style.display='none';
+    switchView('employee'); detectLocation(); loadEmployeeData();
+  }catch(e){showToast('❌ Error: '+e.message);}
+};
+
+window.loginAdmin = () => {
+  if(document.getElementById('adminPass').value!=='admin123'){showToast('❌ Galat password!');return;}
+  isAdmin=true; currentUser={id:'ADMIN',name:'Admin'};
+  document.getElementById('loginScreen').style.display='none';
+  document.getElementById('headerName').textContent='Admin';
+  document.getElementById('tabAdmin').style.display='block';
+  switchView('admin'); loadAdminData();
+};
+
+window.logout = () => {
+  currentUser=null;isAdmin=false;clearInterval(durationTimer);
+  document.getElementById('loginScreen').style.display='flex';
+  ['loginId','loginName','adminPass'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('tabAdmin').style.display='none';
+};
+
+// LOCATION
+function detectLocation(){
+  if(navigator.geolocation){
+    navigator.geolocation.getCurrentPosition(pos=>{
+      currentLocation={lat:pos.coords.latitude.toFixed(5),lng:pos.coords.longitude.toFixed(5)};
+      document.getElementById('locText').textContent='📍 Location मिल गई ✅';
+      document.getElementById('coordText').textContent=`Lat: ${currentLocation.lat}, Lng: ${currentLocation.lng}`;
+    },()=>{currentLocation={lat:'28.61390',lng:'77.20900'};document.getElementById('locText').textContent='📍 Default Location';});
+  }else{currentLocation={lat:'28.61390',lng:'77.20900'};}
+}
+
+// EMPLOYEE DATA
+async function loadEmployeeData(){
+  if(!currentUser)return;
+  const snap=await getDocs(collection(db,'employees',currentUser.id,'attendance'));
+  allAttendance[currentUser.id]={};
+  snap.forEach(d=>{allAttendance[currentUser.id][d.id]=d.data();});
+  const rec=allAttendance[currentUser.id][todayStr];
+  if(rec&&rec.inTime&&!rec.outTime){isCheckedIn=true;sessionStart=new Date();setCheckedInUI(rec.inTime);}
+  renderEmpStats();renderCalendar();renderEmpTable();renderTodayTL();
+}
+
+// CHECKIN/OUT
+window.toggleCheckin = async()=>{
+  if(!currentUser)return;
+  if(!currentLocation){showToast('📍 Location mil rahi hai...');return;}
+  const now=new Date(),timeStr=now.toTimeString().slice(0,5),empId=currentUser.id;
+  const recRef=doc(db,'employees',empId,'attendance',todayStr);
+  if(!isCheckedIn){
+    const data={inTime:timeStr,outTime:null,inLoc:`GPS:${currentLocation.lat},${currentLocation.lng}`,outLoc:null,duration:null,date:todayStr};
+    await setDoc(recRef,data);
+    if(!allAttendance[empId])allAttendance[empId]={};
+    allAttendance[empId][todayStr]=data;
+    sessionStart=now;isCheckedIn=true;setCheckedInUI(timeStr);showToast('✅ Check In: '+timeStr);
+  }else{
+    const rec=allAttendance[empId][todayStr];
+    const diff=Math.floor((now-new Date(today.toDateString()+' '+rec.inTime))/60000);
+    const duration=`${Math.floor(diff/60)}h ${diff%60}m`;
+    const updated={...rec,outTime:timeStr,outLoc:`GPS:${currentLocation.lat},${currentLocation.lng}`,duration};
+    await setDoc(recRef,updated);allAttendance[empId][todayStr]=updated;
+    isCheckedIn=false;clearInterval(durationTimer);setCheckedOutUI();showToast('🚪 Check Out! Duration: '+duration);
+  }
+  renderEmpStats();renderEmpTable();renderTodayTL();
+};
+
+function setCheckedInUI(t){
+  document.getElementById('checkinBtn').classList.add('out');
+  document.getElementById('checkinIcon').textContent='🚪';
+  document.getElementById('checkinLabel').textContent='CHECK OUT';
+  document.getElementById('checkinTime').textContent=t;
+  document.getElementById('liveSession').style.display='block';
+  clearInterval(durationTimer);
+  durationTimer=setInterval(()=>{
+    if(!sessionStart)return;
+    const diff=Math.floor((new Date()-sessionStart)/1000);
+    const h=Math.floor(diff/3600),m=Math.floor((diff%3600)/60),s=diff%60;
+    document.getElementById('liveDur').textContent=`${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  },1000);
+}
+function setCheckedOutUI(){
+  document.getElementById('checkinBtn').classList.remove('out');
+  document.getElementById('checkinIcon').textContent='✅';
+  document.getElementById('checkinLabel').textContent='CHECK IN';
+  document.getElementById('checkinTime').textContent='';
+  document.getElementById('liveSession').style.display='none';
+}
+
+function renderEmpStats(){
+  if(!currentUser)return;
+  const log=allAttendance[currentUser.id]||{};
+  const joinDate=currentUser.createdAt?currentUser.createdAt.split('T')[0]:todayStr;
+  let present=0,absent=0,totalMins=0,workDays=0;
+  for(let d=1;d<=today.getDate();d++){
+    const dt=new Date(today.getFullYear(),today.getMonth(),d);
+    if(dt.getDay()===0)continue;
+    const ds=dt.toISOString().split('T')[0];
+    if(ds<joinDate)continue;
+    workDays++;
+    const rec=log[ds];
+    if(rec&&rec.inTime){present++;if(rec.duration){const m=rec.duration.match(/(\d+)h\s*(\d+)m/);if(m)totalMins+=parseInt(m[1])*60+parseInt(m[2]||0);}}
+    else absent++;
+  }
+  const pct=workDays?Math.round(present/workDays*100):0;
+  document.getElementById('empPresent').textContent=present;
+  document.getElementById('empAbsent').textContent=absent;
+  document.getElementById('empPct').textContent=pct+'%';
+  document.getElementById('empHours').textContent=Math.floor(totalMins/60)+'h';
+  document.getElementById('presentBar').style.width=pct+'%';
+}
+
+function renderCalendar(){
+  if(!currentUser)return;
+  const log=allAttendance[currentUser.id]||{};
+  const month=today.getMonth(),year=today.getFullYear();
+  const firstDay=new Date(year,month,1).getDay(),daysInMonth=new Date(year,month+1,0).getDate();
+  let html='';
+  for(let i=0;i<firstDay;i++)html+='<div class="day-cell future"></div>';
+  const joinDate=currentUser.createdAt?currentUser.createdAt.split('T')[0]:todayStr;
+  for(let d=1;d<=daysInMonth;d++){
+    const dt=new Date(year,month,d),ds=dt.toISOString().split('T')[0];
+    const isSun=dt.getDay()===0,isFuture=ds>todayStr,isToday2=ds===todayStr;
+    const beforeJoin=ds<joinDate;
+    const rec=log[ds];
+    let cls=isSun?'sunday':(isFuture||beforeJoin)?'future':(rec&&rec.inTime)?'present':'absent';
+    html+=`<div class="day-cell ${cls}${isToday2?' today':''}">${d}</div>`;
+  }
+  document.getElementById('calGrid').innerHTML=html;
+}
+
+function renderTodayTL(){
+  if(!currentUser)return;
+  const rec=(allAttendance[currentUser.id]||{})[todayStr];
+  const el=document.getElementById('todayTL');
+  if(!rec||!rec.inTime){el.innerHTML='<div class="loading">आज कोई activity नहीं</div>';return;}
+  let html=`<div class="timeline-item"><div class="tl-time" style="color:var(--success)">${rec.inTime}</div><div><div style="font-weight:600;color:var(--success);font-size:13px">✅ Check In</div><div style="font-size:11px;color:var(--muted)">${rec.inLoc||'GPS'}</div></div></div>`;
+  if(rec.outTime)html+=`<div class="timeline-item" style="border-color:var(--danger)"><div class="tl-time" style="color:var(--danger)">${rec.outTime}</div><div><div style="font-weight:600;color:var(--danger);font-size:13px">🚪 Check Out</div><div style="font-size:11px;color:var(--muted)">${rec.outLoc||'GPS'}</div></div></div><div class="timeline-item" style="border-color:var(--warning)"><div class="tl-time">⏱️</div><div><div style="color:var(--warning);font-size:13px">Duration: ${rec.duration}</div></div></div>`;
+  el.innerHTML=html;
+}
+
+function renderEmpTable(){
+  if(!currentUser)return;
+  const log=allAttendance[currentUser.id]||{};
+  const month=today.getMonth(),year=today.getFullYear();
+  const daysInMonth=new Date(year,month+1,0).getDate();
+  const days=['रवि','सोम','मंगल','बुध','गुरु','शुक्र','शनि'];
+  let rows='';
+  const joinDate=currentUser.createdAt?currentUser.createdAt.split('T')[0]:todayStr;
+  for(let d=daysInMonth;d>=1;d--){
+    const dt=new Date(year,month,d),ds=dt.toISOString().split('T')[0];
+    if(dt.getDay()===0||ds>todayStr||ds<joinDate)continue;
+    const rec=log[ds],isP=rec&&rec.inTime;
+    rows+=`<tr><td>${ds} (${days[dt.getDay()]})</td><td><span class="badge ${isP?'p':'a'}">${isP?'Present':'Absent'}</span></td><td>${rec?.inTime||'-'}</td><td>${rec?.outTime||(isP?'<span style="color:var(--warning)">In</span>':'-')}</td><td>${rec?.duration||'-'}</td><td style="font-size:10px;color:var(--muted)">${rec?.inLoc||'-'}</td></tr>`;
+  }
+  document.getElementById('empTable').innerHTML=rows||'<tr><td colspan="6" class="loading">No data</td></tr>';
+}
+
+// PDF GENERATION
+function generatePDF(empId,empName,empDept){
+  const {jsPDF}=window.jspdf;
+  const pdoc=new jsPDF();
+  const month=today.getMonth(),year=today.getFullYear();
+  const log=allAttendance[empId]||{};
+  const wDays=countWorkDays(year,month);
+  const stats=getStats(empId,year,month,wDays);
+
+  // Header
+  pdoc.setFillColor(13,27,62);pdoc.rect(0,0,210,38,'F');
+  pdoc.setTextColor(0,212,255);pdoc.setFontSize(18);pdoc.setFont('helvetica','bold');
+  pdoc.text('ATTENDANCE REPORT',105,14,{align:'center'});
+  pdoc.setTextColor(180,200,240);pdoc.setFontSize(10);pdoc.setFont('helvetica','normal');
+  pdoc.text(`${MONTHS[month]} ${year}  |  Generated: ${todayStr}`,105,24,{align:'center'});
+
+  // Employee info
+  pdoc.setFillColor(26,34,54);pdoc.roundedRect(14,44,182,34,3,3,'F');
+  pdoc.setDrawColor(0,212,255);pdoc.setLineWidth(0.5);pdoc.roundedRect(14,44,182,34,3,3,'S');
+  pdoc.setTextColor(100,116,139);pdoc.setFontSize(8);
+  pdoc.text('Name',20,52);pdoc.text('ID',90,52);pdoc.text('Department',140,52);
+  pdoc.setTextColor(226,232,240);pdoc.setFontSize(11);pdoc.setFont('helvetica','bold');
+  pdoc.text(empName,20,61);pdoc.text(empId,90,61);pdoc.text(empDept,140,61);
+  pdoc.setFont('helvetica','normal');pdoc.setFontSize(9);pdoc.setTextColor(100,116,139);
+  pdoc.text('Working Days: '+wDays,20,72);pdoc.text('Month: '+MONTHS[month]+' '+year,90,72);
+
+  // Stats boxes
+  const boxes=[
+    {l:'Present',v:String(stats.present),c:[16,185,129]},
+    {l:'Absent',v:String(stats.absent),c:[239,68,68]},
+    {l:'Attendance %',v:stats.pct+'%',c:[0,212,255]},
+    {l:'Hours Worked',v:Math.floor(stats.totalMins/60)+'h',c:[245,158,11]},
+  ];
+  boxes.forEach((b,i)=>{
+    const x=14+i*47,y=84,w=43,h=22;
+    pdoc.setFillColor(26,34,54);pdoc.roundedRect(x,y,w,h,2,2,'F');
+    pdoc.setDrawColor(...b.c);pdoc.setLineWidth(0.8);pdoc.roundedRect(x,y,w,h,2,2,'S');
+    pdoc.setTextColor(...b.c);pdoc.setFontSize(14);pdoc.setFont('helvetica','bold');
+    pdoc.text(b.v,x+w/2,y+12,{align:'center'});
+    pdoc.setTextColor(100,116,139);pdoc.setFontSize(7);pdoc.setFont('helvetica','normal');
+    pdoc.text(b.l,x+w/2,y+20,{align:'center'});
+  });
+
+  // Table
+  const dIM=new Date(year,month+1,0).getDate();
+  const dNames=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const rows=[];
+  for(let d=1;d<=dIM;d++){
+    const dt=new Date(year,month,d),ds=dt.toISOString().split('T')[0];
+    if(dt.getDay()===0||ds>todayStr)continue;
+    const rec=log[ds],isP=rec&&rec.inTime;
+    rows.push([ds,dNames[dt.getDay()],isP?'Present':'Absent',rec?.inTime||'-',rec?.outTime||(isP?'Still In':'-'),rec?.duration||'-',rec?.inLoc?rec.inLoc.slice(0,18):'-']);
+  }
+
+  pdoc.autoTable({
+    startY:114,
+    head:[['Date','Day','Status','Check In','Check Out','Duration','Location']],
+    body:rows,
+    theme:'grid',
+    headStyles:{fillColor:[13,27,62],textColor:[0,212,255],fontStyle:'bold',fontSize:9,lineColor:[0,212,255],lineWidth:0.3},
+    bodyStyles:{fontSize:8,textColor:[180,200,220],fillColor:[17,24,39]},
+    alternateRowStyles:{fillColor:[26,34,54]},
+    didParseCell:(data)=>{
+      if(data.section==='body'&&data.column.index===2){
+        data.cell.styles.textColor=data.cell.raw==='Present'?[16,185,129]:[239,68,68];
+        data.cell.styles.fontStyle='bold';
+      }
+    },
+    margin:{left:14,right:14},
+    styles:{lineColor:[40,50,80],lineWidth:0.2},
+  });
+
+  // Footer
+  const pages=pdoc.internal.getNumberOfPages();
+  for(let i=1;i<=pages;i++){
+    pdoc.setPage(i);
+    pdoc.setFillColor(13,27,62);pdoc.rect(0,285,210,12,'F');
+    pdoc.setTextColor(100,116,139);pdoc.setFontSize(8);
+    pdoc.text('Attendance Pro System — Confidential',14,292);
+    pdoc.text(`Page ${i}/${pages}`,196,292,{align:'right'});
+  }
+
+  pdoc.save(`Report_${empName.replace(/ /g,'_')}_${MONTHS[month]}_${year}.pdf`);
+  showToast('📄 PDF download ho raha hai!');
+}
+
+window.downloadMyPDF=()=>{
+  if(!currentUser)return;
+  generatePDF(currentUser.id,currentUser.name,currentUser.dept||'General');
+};
+
+window.downloadDetailPDF=()=>{
+  if(!currentDetailEmpId)return;
+  const emp=allEmployees.find(e=>e.id===currentDetailEmpId);
+  generatePDF(currentDetailEmpId,emp?.name||currentDetailEmpId,emp?.dept||'-');
+};
+
+// ADMIN
+async function loadAdminData(){
+  const snap=await getDocs(collection(db,'employees'));
+  allEmployees=[];snap.forEach(d=>allEmployees.push(d.data()));
+  for(const emp of allEmployees){
+    if(!allAttendance[emp.id])allAttendance[emp.id]={};
+    const aSnap=await getDocs(collection(db,'employees',emp.id,'attendance'));
+    aSnap.forEach(d=>{allAttendance[emp.id][d.id]=d.data();});
+  }
+  updateAdminStats();renderAdminTable();
+}
+
+function updateAdminStats(){
+  const wDays=countWorkDays(today.getFullYear(),today.getMonth());
+  let todayP=0,totalPct=0;
+  allEmployees.forEach(emp=>{
+    const rec=(allAttendance[emp.id]||{})[todayStr];
+    if(rec&&rec.inTime)todayP++;
+    totalPct+=getStats(emp.id,today.getFullYear(),today.getMonth(),wDays).pct;
+  });
+  document.getElementById('a-total').textContent=allEmployees.length;
+  document.getElementById('a-present').textContent=todayP;
+  document.getElementById('a-absent').textContent=allEmployees.length-todayP;
+  document.getElementById('a-avg').textContent=allEmployees.length?Math.round(totalPct/allEmployees.length)+'%':'0%';
+}
+
+window.renderAdminTable=()=>{
+  const search=(document.getElementById('searchInp')?.value||'').toLowerCase();
+  const dept=document.getElementById('deptFilter')?.value||'';
+  const year=today.getFullYear(),month=today.getMonth(),wDays=countWorkDays(year,month);
+  const filtered=allEmployees.filter(e=>(!search||e.name?.toLowerCase().includes(search)||e.id?.toLowerCase().includes(search))&&(!dept||e.dept===dept));
+  let html='';
+  filtered.forEach(emp=>{
+    const stats=getStats(emp.id,year,month,wDays);
+    const rec=(allAttendance[emp.id]||{})[todayStr],isP=rec&&rec.inTime;
+    const pc=stats.pct>=80?'var(--success)':stats.pct>=60?'var(--warning)':'var(--danger)';
+    html+=`<tr><td><div style="font-weight:600;font-size:13px">${emp.name}</div><div style="font-size:10px;color:var(--muted)">${emp.id}</div></td><td><span class="chip" style="font-size:10px">${emp.dept||'-'}</span></td><td><span class="badge ${isP?'p':'a'}">${isP?'Present':'Absent'}</span></td><td>${rec?.inTime||'-'}</td><td>${rec?.outTime||(isP?'<span style="color:var(--warning)">In</span>':'-')}</td><td>${rec?.duration||'-'}</td><td style="color:var(--success);font-weight:600">${stats.present}</td><td style="color:var(--danger);font-weight:600">${stats.absent}</td><td><div style="color:${pc};font-weight:700;font-family:'Rajdhani',sans-serif">${stats.pct}%</div><div class="progress-bar"><div class="progress-fill" style="width:${stats.pct}%;background:${pc}"></div></div></td><td style="display:flex;gap:4px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" onclick="showDetail('${emp.id}')">Detail</button><button class="btn btn-pdf btn-sm" onclick="quickPDF('${emp.id}')">📄</button></td></tr>`;
+  });
+  document.getElementById('adminTable').innerHTML=html||'<tr><td colspan="10" class="loading">No employees</td></tr>';
+};
+
+window.quickPDF=(empId)=>{const emp=allEmployees.find(e=>e.id===empId);generatePDF(empId,emp?.name||empId,emp?.dept||'-');};
+
+window.showDetail=(empId)=>{
+  currentDetailEmpId=empId;
+  const emp=allEmployees.find(e=>e.id===empId);
+  const year=today.getFullYear(),month=today.getMonth(),wDays=countWorkDays(year,month);
+  const stats=getStats(empId,year,month,wDays);
+  document.getElementById('detailCard').style.display='block';
+  document.getElementById('detailName').textContent=`${emp?.name} (${empId})`;
+  document.getElementById('d-p').textContent=stats.present;
+  document.getElementById('d-a').textContent=stats.absent;
+  document.getElementById('d-pct').textContent=stats.pct+'%';
+  document.getElementById('d-h').textContent=Math.floor(stats.totalMins/60)+'h';
+  const log=allAttendance[empId]||{},dIM=new Date(year,month+1,0).getDate();
+  let lh='';
+  for(let d=dIM;d>=1;d--){
+    const dt=new Date(year,month,d),ds=dt.toISOString().split('T')[0];
+    if(dt.getDay()===0||ds>todayStr)continue;
+    const rec=log[ds],isP=rec&&rec.inTime;
+    lh+=`<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.04);font-size:11px;"><span style="color:var(--muted)">${ds}</span><span class="badge ${isP?'p':'a'}">${isP?'P':'A'}</span><span style="color:var(--muted)">${rec?.inTime||'-'}→${rec?.outTime||'-'}</span><span style="color:var(--accent)">${rec?.duration||'-'}</span></div>`;
+  }
+  document.getElementById('detailLog').innerHTML=lh;
+  document.getElementById('detailCard').scrollIntoView({behavior:'smooth'});
+};
+
+window.openAddModal=()=>document.getElementById('addModal').classList.add('open');
+window.closeModal=()=>document.getElementById('addModal').classList.remove('open');
+window.addEmployee=async()=>{
+  const name=document.getElementById('newName').value.trim();
+  const id=document.getElementById('newEmpId').value.trim().toUpperCase();
+  const dept=document.getElementById('newDept').value;
+  const phone=document.getElementById('newPhone').value.trim();
+  if(!name||!id){showToast('⚠️ नाम और ID जरूरी!');return;}
+  if(allEmployees.find(e=>e.id===id)){showToast('⚠️ ID पहले से है!');return;}
+  const empData={id,name,dept,phone,createdAt:new Date().toISOString()};
+  await setDoc(doc(db,'employees',id),empData);
+  allEmployees.push(empData);allAttendance[id]={};
+  closeModal();showToast('✅ Employee add: '+name);
+  ['newName','newEmpId','newPhone'].forEach(i=>document.getElementById(i).value='');
+  updateAdminStats();renderAdminTable();
+};
+
+function getStats(empId,year,month,workDays){
+  const log=allAttendance[empId]||{};
+  let present=0,totalMins=0;
+  for(let d=1;d<=31;d++){
+    const dt=new Date(year,month,d);
+    if(dt.getMonth()!==month||dt.getDay()===0)continue;
+    const ds=dt.toISOString().split('T')[0];
+    if(ds>todayStr)continue;
+    const rec=log[ds];
+    if(rec&&rec.inTime){present++;if(rec.duration){const m=rec.duration.match(/(\d+)h\s*(\d+)m/);if(m)totalMins+=parseInt(m[1])*60+parseInt(m[2]||0);}}
+  }
+  return{present,absent:workDays-present,totalMins,pct:workDays?Math.round(present/workDays*100):0};
+}
+
+function countWorkDays(year,month){
+  const curr=new Date(year,month,1);let count=0;
+  while(curr.getMonth()===month&&curr<=today){if(curr.getDay()!==0)count++;curr.setDate(curr.getDate()+1);}
+  return count;
+}
+
+window.switchView=(v)=>{
+  document.querySelectorAll('.view').forEach(el=>el.classList.remove('active'));
+  document.getElementById('view-'+v).classList.add('active');
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('tab'+(v==='employee'?'Emp':'Admin')).classList.add('active');
+};
+
+function showToast(msg){
+  const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),3000);
+}
+</script>
+<script>
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').then(reg => {
+      console.log('SW registered');
+    }).catch(err => console.log('SW error:', err));
+  });
+}
+</script>
+</body>
+</html>
